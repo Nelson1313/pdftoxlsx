@@ -4,9 +4,9 @@ import pandas as pd
 import streamlit as st
 import io
 
-st.set_page_config(page_title="PDF Rang 1 Extractor")
+st.set_page_config(page_title="PDF Auktion Extractor")
 
-st.title("📄 PDF Rang 1 data")
+st.title("📄 PDF Auktion data")
 st.write("Drag and drop PDF files here 👇")
 
 uploaded_files = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_files=True)
@@ -14,46 +14,50 @@ uploaded_files = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_fil
 
 def extract_data(text):
     lines = [l.strip() for l in text.split("\n") if l.strip()]
-
-    result = {
-        "Auktion_Nr": None,
-        "Price": None,
-        "Name": None,
-        "Email": None
-    }
+    results = []
 
     # ===== Auktion Nr =====
+    auktion_nr = None
     for i, line in enumerate(lines):
         if "Auktion Nr." in line:
             for j in range(i, min(i + 10, len(lines))):
                 match = re.search(r"\b\d{5,}\b", lines[j])
                 if match:
-                    result["Auktion_Nr"] = match.group(0)
+                    auktion_nr = match.group(0)
                     break
             break
 
-    # ===== Rang 1 =====
+    # ===== Rang 1–3 =====
     for i, line in enumerate(lines):
-        if re.search(r"\b1\s+\-?\d+\s+CHF\b", line):
+
+        rank_match = re.search(r"\b([1-3])\s+\-?\d+\s+CHF\b", line)
+        if rank_match:
+            rank = rank_match.group(1)
 
             # Ár
-            price_match = re.search(r"1\s+(\-?\d+)\s+CHF", line)
-            if price_match:
-                result["Price"] = price_match.group(1)
+            price_match = re.search(r"\b\d+\s+(\-?\d+)\s+CHF\b", line)
+            price = price_match.group(1) if price_match else None
 
             # Név
-            result["Name"] = line.split("CHF", 1)[-1].strip()
+            name = line.split("CHF", 1)[-1].strip()
 
             # Email keresés
+            email = None
             for j in range(i, min(i + 10, len(lines))):
                 match = re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]+", lines[j])
                 if match:
-                    result["Email"] = match.group(0)
+                    email = match.group(0)
                     break
 
-            break
+            results.append({
+                "Auktion_Nr": auktion_nr,
+                "Rank": rank,
+                "Price": price,
+                "Name": name,
+                "Email": email
+            })
 
-    return result
+    return results
 
 
 # ===== MAIN =====
@@ -71,17 +75,18 @@ if uploaded_files:
                     if t:
                         text += t + "\n"
 
-            result = extract_data(text)
+            results = extract_data(text)
 
-            if (
-                result["Price"] and
-                result["Name"] and
-                result["Email"]
-            ):
-                result["File"] = uploaded_file.name
-                all_results.append(result)
-            else:
-                st.warning(f"Not relevant PDF: {uploaded_file.name}")
+            for result in results:
+                if (
+                    result["Price"] and
+                    result["Name"] and
+                    result["Email"]
+                ):
+                    result["File"] = uploaded_file.name
+                    all_results.append(result)
+                else:
+                    st.warning(f"Not relevant PDF: {uploaded_file.name}")
 
         except Exception as e:
             st.error(f"Error {uploaded_file.name}: {e}")
