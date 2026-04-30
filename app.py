@@ -30,22 +30,26 @@ def extract_data(text):
     # ===== Rang 1–3 =====
     for i, line in enumerate(lines):
 
-        rank_match = re.search(r"\b([1-3])\s+\-?\d+\s+CHF\b", line)
+        rank_match = re.search(r"\b([1-3])\s+\-?[0-9’']+\s+CHF\b", line)
         if rank_match:
             rank = rank_match.group(1)
 
-            # Ár
-            price_match = re.search(r"\b\d+\s+([0-9’']+)\s+CHF\b", line)
-            price = price_match.group(1) if price_match else None
+            # ===== Ár (minden formátum) =====
             price = None
-        if price_match:
-            raw_price = price_match.group(1)
-            price = raw_price.replace("’", "").replace("'", "")
-            
-            # Név
+            price_match = re.search(r"\b\d+\s+(-?[0-9’']+)\s+CHF\b", line)
+
+            if price_match:
+                raw_price = price_match.group(1)
+                price = raw_price.replace("’", "").replace("'", "")
+                try:
+                    price = int(price)
+                except:
+                    pass
+
+            # ===== Név =====
             name = line.split("CHF", 1)[-1].strip()
 
-            # Email keresés
+            # ===== Email =====
             email = None
             for j in range(i, min(i + 10, len(lines))):
                 match = re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]+", lines[j])
@@ -81,16 +85,16 @@ if uploaded_files:
 
             results = extract_data(text)
 
+            valid_found = False
+
             for result in results:
-                if (
-                    result["Price"] and
-                    result["Name"] and
-                    result["Email"]
-                ):
+                if result["Price"] and result["Name"] and result["Email"]:
                     result["File"] = uploaded_file.name
                     all_results.append(result)
-                else:
-                    st.warning(f"Not relevant PDF: {uploaded_file.name}")
+                    valid_found = True
+
+            if not valid_found:
+                st.warning(f"Not relevant PDF: {uploaded_file.name}")
 
         except Exception as e:
             st.error(f"Error {uploaded_file.name}: {e}")
@@ -112,7 +116,7 @@ if uploaded_files:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
-        st.write(f"Processed files: {len(all_results)}")
+        st.write(f"Extracted rows: {len(all_results)}")
 
     else:
         st.error("No relevant data could be extracted from any of the uploaded PDFs")
