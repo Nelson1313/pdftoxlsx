@@ -35,9 +35,13 @@ def extract_data(text):
             rank = rank_match.group(1)
 
             # Ár
-            price_match = re.search(r"\b\d+\s+(\-?\d+)\s+CHF\b", line)
+            price_match = re.search(r"\b\d+\s+([0-9’']+)\s+CHF\b", line)
             price = price_match.group(1) if price_match else None
-
+            price = None
+        if price_match:
+            raw_price = price_match.group(1)
+            price = raw_price.replace("’", "").replace("'", "")
+            
             # Név
             name = line.split("CHF", 1)[-1].strip()
 
